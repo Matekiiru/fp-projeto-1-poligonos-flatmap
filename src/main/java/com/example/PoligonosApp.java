@@ -9,8 +9,6 @@ import javafx.scene.shape.Polygon;
 import javafx.stage.Stage;
 
 import java.util.List;
-import java.util.function.BinaryOperator;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
 /// Uma aplicação desktop (usando a biblioteca [OpenJFX (JavaFX)](http://openjfx.io))
@@ -82,16 +80,19 @@ public class PoligonosApp extends Application {
         final var root = new Pane();
         final var scene = new Scene(root, 800, 600);
 
-        for (final var listaPontos : pontosPoligonos) {
-            final var poligono = new Polygon();
-            for (final Point point : listaPontos) {
-                poligono.getPoints().addAll(point.x(), point.y());
-            }
-
+        final var poligonos = pontosPoligonos.stream().map(listaPontos -> {
+            final var poligono = new Polygon(
+                listaPontos.stream()
+                    .flatMap(point -> Stream.of(point.x(), point.y()))
+                    .mapToDouble(Double::doubleValue)
+                    .toArray()
+            );
             poligono.setFill(Color.BLUE);
             poligono.setStroke(Color.BLACK);
-            root.getChildren().add(poligono);
-        }
+            return poligono;
+        }).toList();
+
+        root.getChildren().addAll(poligonos);
 
         final List<String> perimetros = perimetros().stream().map(p -> String.format("%.1f", p)).toList();
         final var label1 = newLabel("Perímetro dos Polígonos: " + perimetros, 500);
@@ -127,15 +128,16 @@ public class PoligonosApp extends Application {
     /// "triângulo", "pentágono", "hexágono" ou apenas um "polígono" geral quando tiver mais de 6 lados.
     protected List<String> tipoPoligonos(){
        return pontosPoligonos.stream()
-    .flatMap(listaPontos -> Stream.of(listaPontos.size()))
-    .map(quantidadePontos -> switch (quantidadePontos) {
-        case 3 -> "Triângulo";
-        case 4 -> "Quadrilátero";
-        case 5 -> "Pentágono";
-        case 6 -> "Hexágono";
-        default -> "Polígono";
-    })
-    .toList();
+            .flatMap(listaPontos -> Stream.of(
+                switch (listaPontos.size()) {
+                    case 3 -> "Triângulo";
+                    case 4 -> "Quadrilátero";
+                    case 5 -> "Pentágono";
+                    case 6 -> "Hexágono";
+                    default -> "Polígono";
+                }
+            ))
+            .toList();
     }
 
     /// Calcula o perímetro de cada polígono.
@@ -175,15 +177,16 @@ public class PoligonosApp extends Application {
     ///
     /// @return uma lista contendo o perímetro de cada polígono
     protected List<Double> perimetros() {
-    return pontosPoligonos.stream()
-        .flatMap(listaPontos -> Stream.of(
-            listaPontos.stream().reduce(
-                listaPontos.get(listaPontos.size() - 1),
-                Point::new
-            )
-        ))
-        .map(Point::distance)
-        .toList();
-}
+        return pontosPoligonos.stream()
+            .filter(listaPontos -> !listaPontos.isEmpty())
+            .flatMap(listaPontos -> Stream.of(
+                listaPontos.stream().reduce(
+                    listaPontos.get(listaPontos.size() - 1),
+                    Point::new
+                )
+            ))
+            .map(Point::distance)
+            .toList();
+    }
 }
 
